@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Space Translate FINAL</title>
+
+<style>
+html, body{
+    margin:0;
+    padding:0;
+    height:100%;
+    overflow:hidden;
+    font-family: Arial;
+    color:white;
+    text-align:center;
+    background:black;
+}
+
+.stars{
+    position:fixed;
+    width:100%;
+    height:100%;
+    background:url("https://www.transparenttextures.com/patterns/stardust.png");
+    animation:moveStars 60s linear infinite;
+    z-index:0;
+    pointer-events:none;
+}
+
+@keyframes moveStars{
+    from{background-position:0 0;}
+    to{background-position:1000px 1000px;}
+}
+
+.screen{
+    display:none;
+    position:relative;
+    z-index:1;
+    padding:20px;
+}
+.active{display:block;}
+
+.word{
+    display:inline-block;
+    background:#00ffff20;
+    border:1px solid #00ffff;
+    padding:12px;
+    margin:6px;
+    border-radius:12px;
+    cursor:pointer;
+    transition:0.2s;
+}
+.word:active{transform:scale(0.9);}
+
+.answerBox{
+    border:2px dashed #00ffff;
+    padding:15px;
+    min-height:70px;
+    border-radius:10px;
+    margin:20px;
+}
+
+button{
+    padding:12px 20px;
+    margin:10px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    background:#00ffff;
+    color:black;
+    font-weight:bold;
+}
+
+h1{text-shadow:0 0 10px #00ffff;}
+
+.ranking{
+    margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="stars"></div>
+
+<!-- INICIO -->
+<div id="start" class="screen active">
+    <h1>🚀 Space Translate</h1>
+    <p>Select difficulty</p>
+
+    <button onclick="startGame(1)">🟢 Easy</button>
+    <button onclick="startGame(2)">🔵 Medium</button>
+    <button onclick="startGame(3)">🔴 Hard</button>
+
+    <div class="ranking">
+        <h3>🏆 Ranking</h3>
+        <ul id="ranking"></ul>
+    </div>
+</div>
+
+<!-- JUEGO -->
+<div id="game" class="screen">
+    <h2 id="spanish"></h2>
+
+    <div class="answerBox" id="answerBox"></div>
+    <div id="words"></div>
+
+    <button onclick="check()">✅ Check</button>
+    <button onclick="resetAnswer()">🔄 Reset</button>
+
+    <h3 id="result"></h3>
+
+    <p>⭐ Score: <span id="score">0</span></p>
+    <p>⏱ Time: <span id="time">60</span></p>
+</div>
+
+<script>
+
+// ORACIONES COHERENTES
+const data = [
+{es:"yo juego fútbol", en:"i do not play soccer"},
+{es:"ella come pizza", en:"she does not eat pizza"},
+{es:"él bebe agua", en:"he does not drink water"},
+{es:"ellos leen libros", en:"they do not read books"},
+{es:"nosotros vemos tv", en:"we do not watch tv"},
+{es:"tú estudias inglés", en:"you do not study english"},
+{es:"ella canta canciones", en:"she does not sing songs"},
+{es:"él trabaja mucho", en:"he does not work much"},
+{es:"ellos corren rápido", en:"they do not run fast"},
+{es:"yo escucho música", en:"i do not listen music"}
+];
+
+const extras = ["always","never","quickly","slowly","today","now","sometimes"];
+
+let currentCorrect="";
+let score=0;
+let time=60;
+let errors=0;
+let timer;
+let level;
+
+// CAMBIAR PANTALLA
+function switchScreen(id){
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+}
+
+// INICIO
+function startGame(lvl){
+    level=lvl;
+    score=0;
+    errors=0;
+
+    if(level===1) time=60;
+    if(level===2) time=45;
+    if(level===3) time=30;
+
+    switchScreen("game");
+    newQ();
+    startTimer();
+}
+
+// MEZCLAR
+function shuffle(arr){
+    return arr.sort(()=>Math.random()-0.5);
+}
+
+// NUEVA PREGUNTA
+function newQ(){
+    let q = data[Math.floor(Math.random()*data.length)];
+
+    document.getElementById("spanish").innerText = q.es;
+    currentCorrect = q.en;
+
+    let words = currentCorrect.split(" ");
+    let randomExtras = shuffle([...extras]).slice(0, level+1);
+    let mix = shuffle([...words, ...randomExtras]);
+
+    let container=document.getElementById("words");
+    let answer=document.getElementById("answerBox");
+
+    container.innerHTML="";
+    answer.innerHTML="";
+
+    mix.forEach(w=>{
+        let span=document.createElement("span");
+        span.className="word";
+        span.innerText=w;
+
+        span.onclick=()=>{
+            answer.appendChild(span);
+        };
+
+        container.appendChild(span);
+    });
+
+    errors=0;
+    document.getElementById("result").innerText="";
+}
+
+// RESET
+function resetAnswer(){
+    let words=document.querySelectorAll("#answerBox .word");
+    let container=document.getElementById("words");
+    words.forEach(w=>container.appendChild(w));
+}
+
+// NORMALIZAR
+function normalize(t){
+    return t.toLowerCase().trim();
+}
+
+// CHECK
+function check(){
+    let words=document.querySelectorAll("#answerBox .word");
+    let sentence="";
+
+    words.forEach(w=>sentence+=w.innerText+" ");
+
+    let user=normalize(sentence);
+    let correct=normalize(currentCorrect);
+
+    if(user===correct){
+        score+=10;
+        document.getElementById("result").innerText="✅ Correct!";
+        newQ();
+    }else{
+        errors++;
+        document.getElementById("result").innerText="❌ Try again";
+
+        if(errors>=2){
+            time-=2;
+            document.getElementById("result").innerText="⏳ -2 seconds!";
+        }
+    }
+
+    document.getElementById("score").innerText=score;
+}
+
+// TIMER
+function startTimer(){
+    clearInterval(timer);
+
+    timer=setInterval(()=>{
+        time--;
+        document.getElementById("time").innerText=time;
+
+        if(time<=0){
+            clearInterval(timer);
+            saveScore(score);
+            switchScreen("start");
+        }
+    },1000);
+}
+
+// RANKING
+function saveScore(score){
+    let name = prompt("Enter your name:");
+    if(!name) name = "Player";
+
+    let ranking = JSON.parse(localStorage.getItem("ranking") || "[]");
+
+    ranking.push({name, score});
+    ranking.sort((a,b)=>b.score-a.score);
+    ranking = ranking.slice(0,5);
+
+    localStorage.setItem("ranking", JSON.stringify(ranking));
+    showRanking();
+}
+
+function showRanking(){
+    let ranking = JSON.parse(localStorage.getItem("ranking") || "[]");
+    let list = document.getElementById("ranking");
+
+    list.innerHTML="";
+
+    ranking.forEach(r=>{
+        let li=document.createElement("li");
+        li.innerText = r.name + " - " + r.score;
+        list.appendChild(li);
+    });
+}
+
+// CARGAR RANKING
+showRanking();
+
+</script>
+
+</body>
+</html>
